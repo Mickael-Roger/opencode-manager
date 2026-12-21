@@ -3,8 +3,8 @@
 # latest official release (no apt repo exists; the release binary is fetched for
 # this arch) and, when the user opted in, drops this host's glab configuration
 # (shipped base64-encoded by the resolve hook) into place so glab is signed in to
-# the same GitLab instance(s). The config lives in the persistent workspace home,
-# so a replacement container installs glab again without overwriting it.
+# the same GitLab instance(s). Without an imported config, the persistent
+# workspace configuration is left untouched.
 set -e
 
 if ! command -v glab >/dev/null 2>&1; then
@@ -50,11 +50,15 @@ echo "glab installed: $(glab --version | head -n1)"
 # host's ~/.config/glab-cli/config.yml, base64-encoded by the resolve hook; it
 # carries the hosts and tokens that sign glab in, and is never persisted to the
 # manifest.
-if [ -n "$OCM_CONFIG_B64" ] && [ ! -f "$HOME/.config/glab-cli/config.yml" ]; then
+if [ -n "$OCM_CONFIG_B64" ]; then
   mkdir -p "$HOME/.config/glab-cli"
-  printf '%s' "$OCM_CONFIG_B64" | base64 -d > "$HOME/.config/glab-cli/config.yml"
-  chmod 600 "$HOME/.config/glab-cli/config.yml"
+  tmp_config="$(mktemp "$HOME/.config/glab-cli/.config.yml.XXXXXX")"
+  trap 'rm -f "$tmp_config"' EXIT HUP INT TERM
+  printf '%s' "$OCM_CONFIG_B64" | base64 -d > "$tmp_config"
+  chmod 600 "$tmp_config"
+  mv -f "$tmp_config" "$HOME/.config/glab-cli/config.yml"
+  trap - EXIT HUP INT TERM
   echo "glab configured from this host's glab configuration"
 else
-	  echo "glab configuration already present or not imported"
+  echo "glab configuration not imported"
 fi

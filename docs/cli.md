@@ -56,8 +56,9 @@ it directly with `ocm improve` after enabling `selfImprovement.enabled` in
 | `ws run <ws> --prompt …` | Run a **non-interactive** OpenCode turn and print the result (headless). |
 
 `ws update` restores modules in the replacement container while retaining files in
-the workspace home. For example, the GitLab module reinstalls `glab` but preserves
-its `~/.config/glab-cli` configuration; repositories remain under `~/workspace`.
+the workspace home. For example, the GitLab module reinstalls `glab` and reimports
+its host configuration when available; otherwise the workspace's `~/.config/glab-cli`
+configuration is preserved. Repositories remain under `~/workspace`.
 
 ### Examples
 
