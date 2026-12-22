@@ -81,7 +81,12 @@ func (claudeRuntime) RunCommand(prompt string) ([]string, error) {
 // the entrypoint started with it; Claude Code runs the agent's tools itself,
 // so it must load the file before starting. argv is passed as "$@", never
 // interpolated into the script.
-const workspaceEnvScript = `set -a; [ -f "$HOME/.env" ] && . "$HOME/.env"; set +a; exec "$@"`
+const workspaceEnvScript = `set -a; [ -f "$HOME/.env" ] && . "$HOME/.env"; set +a
+if [ -n "${OCM_AGENT_BUS:-}" ] && [ "$1" = claude ]; then
+  shift
+  set -- claude --mcp-config /opt/ocm-bus/claude.json --settings /opt/ocm-bus/hooks.json "$@"
+fi
+exec "$@"`
 
 // ClaudeSessionSocket is the dtach socket holding the workspace's Claude Code
 // session inside the container.
@@ -103,6 +108,9 @@ const ClaudeDetachKey = 'q'
 // matches, so the manager relays the attach through termproxy to restore it.
 // Images without dtach run Claude directly.
 const claudeSessionScript = `socket=$1; shift
+if [ -n "${OCM_AGENT_BUS:-}" ]; then
+  set -- "$@" --mcp-config /opt/ocm-bus/claude.json --settings /opt/ocm-bus/hooks.json
+fi
 if command -v dtach >/dev/null 2>&1; then
 	exec dtach -A "$socket" -e '^q' -r winch -z "$@"
 fi

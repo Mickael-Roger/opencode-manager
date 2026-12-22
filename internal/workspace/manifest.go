@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
 	"time"
 
 	"github.com/mickael-menu/opencode-manager/internal/agent"
@@ -14,12 +15,13 @@ import (
 const ManifestFile = "workspace.yaml"
 
 type Manifest struct {
-	Name          string      `yaml:"name"`
-	Runtime       string      `yaml:"runtime"`
-	ImageName     string      `yaml:"imageName"`
-	Image         ImageConfig `yaml:"image"`
-	ContainerName string      `yaml:"containerName"`
-	HomeDir       string      `yaml:"homeDir"`
+	AgentBus      AgentBusConfig `yaml:"agentBus,omitempty"`
+	Name          string         `yaml:"name"`
+	Runtime       string         `yaml:"runtime"`
+	ImageName     string         `yaml:"imageName"`
+	Image         ImageConfig    `yaml:"image"`
+	ContainerName string         `yaml:"containerName"`
+	HomeDir       string         `yaml:"homeDir"`
 	// OpenCodePort is the loopback TCP port the workspace's OpenCode server binds
 	// to (and that the attach client connects to). It is assigned a unique value
 	// per workspace so the servers do not collide when config.HostNetwork makes
@@ -36,6 +38,14 @@ type Manifest struct {
 	CreatedAt      time.Time         `yaml:"createdAt"`
 	UpdatedAt      time.Time         `yaml:"updatedAt"`
 }
+
+type AgentBusConfig struct {
+	Enabled     bool   `yaml:"enabled"`
+	Group       string `yaml:"group"`
+	Description string `yaml:"description,omitempty"`
+}
+
+var busGroupPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`)
 
 type RuntimeConfig struct {
 	Enabled bool `yaml:"enabled"`
@@ -154,6 +164,9 @@ func SaveManifest(path string, manifest Manifest) error {
 }
 
 func (m Manifest) Validate() error {
+	if m.AgentBus.Enabled && (!busGroupPattern.MatchString(m.AgentBus.Group) || SafeName(m.Name) == "" || m.CreatedAt.IsZero()) {
+		return fmt.Errorf("Agent Bus needs a workspace slug, creation time and group (1–64 letters, digits, dots, underscores or hyphens, starting with a letter or digit)")
+	}
 	if m.Name == "" {
 		return fmt.Errorf("manifest name is required")
 	}

@@ -14,7 +14,7 @@
             pname = "opencode-manager";
             version = "0.0.0";
             src = self;
-            vendorHash = "sha256-RYJNDNTvx26TUX7mmn3xPKxS+QqKDYolh/lYQTad+hI=";
+            vendorHash = "sha256-5yUNk7W2HejL7cBKWK08Z4CupRI8ZCzJBiAyIMyeSds=";
             subPackages = [ "cmd/opencode-manager" ];
             nativeBuildInputs = [ pkgs.makeWrapper ];
 

@@ -1,0 +1,6 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "node /opt/ocm-bus/hook.mjs UserPromptSubmit", "timeout": 3}]}],
+    "PostToolUse": [{"matcher": ".*", "hooks": [{"type": "command", "command": "node /opt/ocm-bus/hook.mjs PostToolUse", "timeout": 3}]}]
+  }
+}

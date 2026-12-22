@@ -45,6 +45,11 @@ selfImprovement:
 
 ## Options
 
+### `agentBus`
+
+Set `agentBus.enabled: true` to enable [Agent Bus](agent-bus.md) in Notify mode.
+It defaults to `false`. Assign a group to each participating workspace with `b`.
+
 ### `selfImprovement`
 
 Enables a private workspace for analyzing usage and proposing configuration and

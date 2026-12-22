@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/mickael-menu/opencode-manager/internal/agentbus"
 	"github.com/mickael-menu/opencode-manager/internal/cli"
 	"github.com/mickael-menu/opencode-manager/internal/config"
 	"github.com/mickael-menu/opencode-manager/internal/logging"
@@ -19,6 +20,13 @@ func main() {
 		os.Exit(1)
 	}
 
+	if len(os.Args) == 2 && os.Args[1] == agentbus.Command {
+		if err := workspace.RunAgentBus(cfg.WorkspaceRoot); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	logDir, err := config.LogDir()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "failed to resolve log directory: %v\n", err)
@@ -45,6 +53,12 @@ func main() {
 		os.Exit(1)
 	}
 
+	if cfg.AgentBus.Enabled {
+		if err := agentbus.Start(cfg.WorkspaceRoot); err != nil {
+			fmt.Fprintf(os.Stderr, "start agent bus: %v\n", err)
+			os.Exit(1)
+		}
+	}
 	syncContext, cancelSync := context.WithCancel(context.Background())
 	defer cancelSync()
 	if err := workspace.StartOpenCodeConfigSync(syncContext, cfg); err != nil {

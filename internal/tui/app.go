@@ -73,6 +73,8 @@ type model struct {
 
 	command       string
 	commandMode   bool
+	busTarget     *workspace.Summary
+	busGroup      string
 	filter        string
 	filterMode    bool
 	createMode    bool
@@ -833,6 +835,9 @@ func (m model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.confirmDelete {
 		return m.updateDeleteConfirmation(msg)
 	}
+	if m.busTarget != nil {
+		return m.updateAgentGroup(msg)
+	}
 	if m.createMode {
 		return m.updateCreate(msg)
 	}
@@ -898,6 +903,17 @@ func (m model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case ":":
 		m.commandMode = true
 		m.command = ""
+	case "b":
+		if m.cfg.AgentBus.Enabled {
+			if ws, ok := m.selectedWorkspace(); ok {
+				if m.isRunning(ws.Manifest.Name) {
+					m.showError("Agent Bus", "Stop the workspace with t before changing its group.")
+					return m, nil
+				}
+				m.busTarget = &ws
+				m.busGroup = ws.Manifest.AgentBus.Group
+			}
+		}
 	case "/":
 		m.filterMode = true
 	case "?":
@@ -930,6 +946,35 @@ func (m model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.executeShortcut(msg.String())
 	}
 
+	return m, nil
+}
+
+func (m model) updateAgentGroup(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "esc", "ctrl+c":
+		m.busTarget = nil
+	case "backspace", "ctrl+h":
+		r := []rune(m.busGroup)
+		if len(r) > 0 {
+			m.busGroup = string(r[:len(r)-1])
+		}
+	case "ctrl+u":
+		m.busGroup = ""
+	case "enter":
+		ws, group := *m.busTarget, m.busGroup
+		m.busTarget = nil
+		if m.lifecycleErr != "" {
+			m.showError("Agent Bus", m.lifecycleErr)
+			return m, nil
+		}
+		return m, func() tea.Msg {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			return lifecycleActionMsg{action: "Agent Bus", name: ws.Manifest.Name, err: m.lifecycle.SetAgentGroup(ctx, ws, group)}
+		}
+	default:
+		m.busGroup += string(msg.Runes)
+	}
 	return m, nil
 }
 
@@ -2034,6 +2079,9 @@ func (m model) renderTable(width, height int) string {
 
 	widths := columnWidths(contentWidth)
 	headers := []string{"NAME", "STATUS", "ACTIVITY", "RUNTIME", "BASE VER", "TOKENS I/O/C", "CONTAINER", "AGE"}
+	if m.cfg.AgentBus.Enabled {
+		headers[6] = "AGENT BUS"
+	}
 	headerCells := make([]string, len(headers))
 	for i, h := range headers {
 		headerCells[i] = headerStyle.Render(fit(h, widths[i]))
@@ -2079,6 +2127,19 @@ func (m model) renderRow(ws workspace.Summary, widths []int, contentWidth int, s
 	baseVersion := workspaceBaseVersion(ws.Manifest.Image.BaseImage)
 	tokens := m.workspaceTokens(ws)
 	container := ws.Manifest.ContainerName
+	if m.cfg.AgentBus.Enabled {
+		container = "-"
+		if ws.Manifest.AgentBus.Enabled {
+			bus := m.statuses[name].Bus
+			container = bus.Summary
+			if container == "" {
+				container = "@" + ws.Manifest.AgentBus.Group
+			}
+			if bus.Unread > 0 {
+				container = fmt.Sprintf("[%d] %s", bus.Unread, container)
+			}
+		}
+	}
 	age := m.workspaceAge(ws)
 
 	if selected || marked {
@@ -2173,6 +2234,8 @@ func (m model) renderCrumbs() string {
 
 func (m model) renderPrompt(width int) string {
 	switch {
+	case m.busTarget != nil:
+		return filterStyle.Render(fit("Bus group ("+m.busTarget.Manifest.Name+"): "+m.busGroup+"▏  Enter: save · empty: leave · Esc: cancel", width))
 	case m.filterMode:
 		return filterStyle.Render("/"+m.filter) + "▏"
 	case m.templateFilterMode:
@@ -2253,6 +2316,9 @@ func (m model) renderHelp() string {
 		{"q / ^c", "quit"},
 	}
 
+	if m.cfg.AgentBus.Enabled {
+		rows = append(rows, [2]string{"b", "set Agent Bus group (stopped workspace)"})
+	}
 	keyWidth := 0
 	for _, row := range rows {
 		if len(row[0]) > keyWidth {
@@ -2307,6 +2373,10 @@ func (m model) describeFields(selected workspace.Summary) []describeField {
 		{key: "Created", value: manifest.CreatedAt.Format(time.RFC3339)},
 	}
 
+	if m.cfg.AgentBus.Enabled && manifest.AgentBus.Enabled {
+		bus := m.statuses[manifest.Name].Bus
+		fields = append(fields, describeField{key: "Agent Bus", value: fmt.Sprintf("%s · %d unread", manifest.AgentBus.Group, bus.Unread)}, describeField{key: "Agent task", value: strings.TrimSpace(bus.State + " " + bus.Summary)})
+	}
 	return append(fields, m.tokenFields(manifest.Name)...)
 }
 
