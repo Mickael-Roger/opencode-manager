@@ -1,0 +1,12 @@
+- insert:
+    - id: ocm-bus-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: ocm
+        transport: stdio
+        command: node
+        args: [/opt/ocm-bus/mcp.mjs]
+    - id: ocm-bus-hooks
+      name: '@deepseek-ai/dsh-hooks-claude-code'
+      config:
+        configPath: /opt/ocm-bus/hooks.json

@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "ocm": {"command": "node", "args": ["/opt/ocm-bus/mcp.mjs"]}
+  }
+}

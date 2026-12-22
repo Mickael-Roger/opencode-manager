@@ -122,6 +122,7 @@ func versionLess(a, b [3]int) bool {
 
 type Config struct {
 	SelfImprovement      SelfImprovementConfig `yaml:"selfImprovement"`
+	AgentBus             AgentBusConfig        `yaml:"agentBus,omitempty"`
 	WorkspaceRoot        string                `yaml:"workspaceRoot"`
 	Runtime              string                `yaml:"runtime"`
 	UseLocalOpenCodeAuth bool                  `yaml:"useLocalOpenCodeAuth"`
@@ -167,6 +168,10 @@ type Config struct {
 	// home (WorkspaceDir/home) is left in place so its contents survive. Off by
 	// default, in which case a deleted workspace is removed entirely.
 	PreserveData bool `yaml:"preserveData"`
+}
+
+type AgentBusConfig struct {
+	Enabled bool `yaml:"enabled"`
 }
 
 // SelfImprovementConfig enables the private, OpenCode-only analysis workspace.

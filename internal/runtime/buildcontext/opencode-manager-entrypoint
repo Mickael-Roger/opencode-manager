@@ -84,7 +84,11 @@ serve_dsh() {
     token_pipe="$(mktemp -u)"
     mkfifo "$token_pipe"
     rm -f "$token_file"
-    dsh web --port "$OCM_DSH_PORT" --no-open >"$token_pipe" 2>&1 &
+    set --
+    if [ -n "${OCM_AGENT_BUS:-}" ]; then
+      set -- --patch /opt/ocm-bus/dsh.yml
+    fi
+    dsh web --port "$OCM_DSH_PORT" --no-open "$@" >"$token_pipe" 2>&1 &
     child=$!
     (
       while IFS= read -r line; do

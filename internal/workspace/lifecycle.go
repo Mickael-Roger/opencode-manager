@@ -20,6 +20,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/mickael-menu/opencode-manager/internal/agent"
+	"github.com/mickael-menu/opencode-manager/internal/agentbus"
 	"github.com/mickael-menu/opencode-manager/internal/config"
 	"github.com/mickael-menu/opencode-manager/internal/runtime"
 	"github.com/mickael-menu/opencode-manager/internal/termproxy"
@@ -33,6 +34,7 @@ type Lifecycle struct {
 }
 
 type Status struct {
+	Bus       agentbus.Snapshot
 	Workspace Summary
 	Container string
 	Activity  Activity
@@ -157,6 +159,9 @@ func (l Lifecycle) Statuses(ctx context.Context, workspaces []Summary) []Status 
 		}
 		containerStatus, err := l.driver.ContainerStatus(ctx, ws.Manifest.ContainerName)
 		status := Status{Workspace: ws, Container: containerStatus}
+		if l.cfg.AgentBus.Enabled && ws.Manifest.AgentBus.Enabled && !l.isImprovement(ws) {
+			status.Bus = agentbus.Status(l.cfg.WorkspaceRoot, ws.Manifest.busMember())
+		}
 		if err != nil {
 			// CommandContext may return "signal: killed" rather than wrapping
 			// the context error when a busy runtime exceeds the probe budget.
@@ -408,6 +413,14 @@ func (l Lifecycle) provisionWithOptions(ctx context.Context, summary Summary, re
 		env[k] = v
 	}
 	env[OpenCodePortEnv] = strconv.Itoa(manifest.OpenCodePort)
+	delete(env, busEnv)
+	if l.cfg.AgentBus.Enabled && manifest.AgentBus.Enabled && !l.isImprovement(summary) {
+		bus, err := busMounts(l.cfg.WorkspaceRoot, manifest.busMember(), env)
+		if err != nil {
+			return runtime.StatusUnknown, runtime.ContainerSpec{}, fmt.Errorf("configure agent bus: %w", err)
+		}
+		mounts = append(mounts, bus...)
+	}
 	if manifest.RuntimeEnabled(agent.DeepSeek) {
 		env[DeepSeekPortEnv] = strconv.Itoa(manifest.DeepSeekPort)
 		env["DSH_HOME"] = openCodeHomeDir + "/.config/deepseek"
@@ -878,6 +891,9 @@ func (l Lifecycle) containerSpecDrift(ctx context.Context, manifest Manifest, sp
 		return true
 	}
 
+	if rc.Env[busEnv] != spec.Env[busEnv] {
+		return true
+	}
 	if rc.Env[extraCACertificateFingerprintEnv] != spec.Env[extraCACertificateFingerprintEnv] {
 		slog.Debug("container extra CA certificate differs from desired", "workspace", manifest.Name, "container", manifest.ContainerName)
 		return true
